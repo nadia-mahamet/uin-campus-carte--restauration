@@ -22,3 +22,16 @@ Equipe : Issa Boubakar Marafa Oummal-keir, Hamadou Seydou Nadiratou, Mahamet Hab
 - Travail realise :
 - Difficultes :
 
+## Suivi - 22 decembre 2026 (Nadia Mahamet Habibou Hanounou Coulibaly, responsable de livraison)
+- Travail realise : depot GitHub cree (uin-campus-carte--restauration), socle
+  UIN-Campus recopie sans modification, structure du module creee dans
+  modules/restauration/, README du module et journal ajoutes, squelette du
+  rapport prepare, collaboratrices invitees.
+- Decisions : le depot d'origine melangeait le socle et un autre travail, donc
+  un nouveau depot propre a ete cree a partir du socle. Une branche par tache
+  (feature/montant, feature/persistance, feature/menu), pull request relue avant
+  chaque fusion dans main. Le socle n'est pas modifie.
+- Difficultes : authentification GitHub (il faut un token au lieu du mot de
+  passe), melange initial entre le TP et le projet.
+- A faire : dossier de conception a deposer par la responsable de conception
+  avant la seance 12, fixer une date limite aux coequipieres pour la premiere version (seance 13).

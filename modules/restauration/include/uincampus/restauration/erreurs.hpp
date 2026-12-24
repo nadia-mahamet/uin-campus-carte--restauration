@@ -1,14 +1,15 @@
 #pragma once
 
-#include <uincampus/erreurs.hpp>
+#include <stdexcept>
 
 namespace uin::restauration {
 
 /// Erreur de base du module restauration.
-/// Rôle : regrouper toutes les erreurs métier du module sous uin::ErreurUIN (socle).
-class ErreurRestauration : public uin::ErreurUIN {
+/// Rôle : regrouper toutes les erreurs métier du module sous une même classe,
+/// pour pouvoir les attraper ensemble (catch (const ErreurRestauration&)).
+class ErreurRestauration : public std::runtime_error {
 public:
-    using uin::ErreurUIN::ErreurUIN;
+    using std::runtime_error::runtime_error;
 };
 
 /// Le solde de la carte ne couvre pas le prix du repas.

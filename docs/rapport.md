@@ -3,12 +3,10 @@
 **Projet intégrateur — Programmation orientée objet en C++ moderne**
 **Université Islamique du Niger — Année universitaire 2026-2027**
 
-**Équipe :** Nom 1, Nom 2, Nom 3
+**Équipe :** Issaka Boubakar Marafa Oummal-keir, Hamadou Seydou Nadiratou, Mahamet Habibou Hanounou Coulibaly Nadia
 **Dépôt :** https://github.com/nadia-mahamet/uin-campus-carte--restauration
 **Version livrée :** étiquette `v2.0`
 
-> Longueur attendue : 5 à 8 pages. Les passages entre crochets sont à remplir.
-> Supprimer ces consignes avant la remise.
 
 ## 1. Introduction
 
@@ -16,9 +14,11 @@
   pendant le cours, et le rôle du module Restauration.
 - **Objectifs :** gérer la carte campus rechargeable du restaurant universitaire
   (association à un usager, rechargement, paiement des repas, historique, plafonds).
-- **Périmètre réalisé :** [lister les exigences RES-01 à RES-05 réalisées, et les
-  fonctionnalités avancées éventuelles].
-- **Règle d'or :** le socle n'a pas été modifié [ou : voir l'annexe A].
+- **Périmètre réalisé :** -  socle fonctionnel du sujet 3 (RES-01 à RES-05) :
+  association d'une carte à un usager, rechargement (espèces, mobile money,
+  virement), paiement des repas selon le tarif, historique des opérations et
+  plafonds. [Préciser à la livraison ce qui est réalisé et testé.]
+- **Règle d'or :** le socle n'a pas été modifié. Tout le code du modules se trouve dans 'modules/restauration/'.
 
 ## 2. Analyse
 
@@ -37,23 +37,177 @@
 
 ### 3.2 Responsabilités et invariants
 
-[Pour chaque classe principale : rôle et invariant. Reprendre le tableau du
-dossier de conception et signaler les écarts.]
+#### Montant (objet valeur)
+
+**Rôle.** `Montant` représente une somme d'argent en francs CFA. Il est
+stocké dans un entier 64 bits (`std::int64_t`), jamais dans un `double`,
+pour éviter les erreurs d'arrondi.
+
+**Invariant.** La valeur est toujours supérieure ou égale à 0 et ne déborde
+jamais. L'invariant est documenté au-dessus de la classe et garanti par le
+constructeur et par les opérateurs, qui lèvent l'exception `DonneeInvalide`
+dès qu'il serait violé.
+
+**Garanties du code.**
+
+- Le constructeur à un argument est `explicit` : un entier ne devient pas un
+  montant par accident. Il lève `DonneeInvalide` si la valeur est négative.
+- Le constructeur par défaut crée un montant nul, `constexpr` et `noexcept`.
+- L'accesseur `fcfa()` est `[[nodiscard]]`, `constexpr`, `noexcept` et `const`.
+- `operator+` lève `DonneeInvalide` en cas de débordement.
+- `operator-` lève `DonneeInvalide` si le résultat serait négatif.
+- Les comparaisons `==` et `<=>` sont générées par le compilateur
+  (`= default`), ce qui donne les six comparaisons.
+- `operator<<` affiche un montant sous la forme « 4500 FCFA ».
+
+#### IdCarte (type fort)
+
+**Rôle.** Identifiant d'une carte campus, qui enveloppe une `std::string`.
+
+**Invariant.** La valeur n'est jamais vide. Le constructeur, `explicit`, lève
+`DonneeInvalide` si elle l'est. Les comparaisons `==` et `<=>` sont générées
+par le compilateur.
+
+**Choix de conception.** Un type fort évite de confondre l'identifiant d'une
+carte avec une autre chaîne (matricule, nom).
+
+#### Carte (entité)
+
+**Rôle.** Carte campus rechargeable : elle porte un solde, un état
+(bloquée ou non) et l'historique de ses opérations.
+
+**Invariants** (documentés au-dessus de la classe, établis par le constructeur
+et préservés par chaque méthode) :
+
+- 0 <= solde <= solde maximal des plafonds ;
+- le solde égale la somme des recharges moins la somme des paiements de
+  l'historique ;
+- une carte Étudiant ou Personnel a un titulaire (matricule du socle), une
+  carte Visiteur n'en a pas.
+
+**Constructeur.** Il reçoit un `IdCarte`, un `ProfilUsager`, un
+`std::optional<uin::Matricule>` et des `Plafonds`. Il lève `DonneeInvalide` si
+le titulaire ne correspond pas au profil.
+
+**Opérations.**
+
+- `bloquer()` et `debloquer()` sont `noexcept` et sans effet si la carte est
+  déjà dans cet état. Une carte bloquée ne peut plus payer, mais elle peut être
+  rechargée.
+- `recharger(montant, moyen, instant)` ajoute le montant au solde. Elle lève
+  `DonneeInvalide` si le moyen est nul et `PlafondDepasse` si le nouveau solde
+  dépasserait le solde maximal.
+- `payer(tarif, instant)` débite le prix du repas pour le profil de la carte
+  et renvoie le prix débité. Elle lève `CarteBloquee`, `PlafondDepasse` (nombre
+  de repas du jour atteint) ou `SoldeInsuffisant`.
+- `repasDuJour(instant)` donne le nombre de repas payés le jour indiqué.
+- Les accesseurs sont `[[nodiscard]]`, `const` et `noexcept`.
+
+**Garantie.** `recharger` et `payer` offrent la garantie forte : si elles
+lèvent une exception, le solde et l'historique sont inchangés.
+
+**Choix de conception.** `Montant` est immuable : les opérateurs retournent
+un nouveau montant au lieu de modifier l'existant. Une opération qui échoue
+ne laisse donc aucun état à moitié modifié (garantie forte). Le type est
+passé par valeur, car il ne contient qu'un entier.
+
+#### Operation (objet valeur)
+
+**Rôle.** Ligne de l'historique d'une carte. Elle ne change plus après sa
+construction. Son type est une `enum class TypeOperation` (Recharge, Paiement,
+Annulation) et son instant est un `std::chrono::system_clock::time_point`
+(alias `Instant`), donc les dates utilisent `<chrono>`.
+
+**Invariant.** Une recharge porte toujours un moyen de recharge ; un paiement
+ou une annulation n'en porte jamais. Le constructeur lève `DonneeInvalide` si
+le moyen ne correspond pas au type.
+
+#### Tarif
+
+**Rôle.** Grille de prix d'un repas selon le profil de l'usager (étudiant,
+personnel, visiteur).
+
+**Invariant.** Un prix est défini pour chacun des trois profils et n'est
+jamais négatif, ce que garantit le type `Montant`. La méthode `prix(profil)`
+lève `DonneeInvalide` si le profil est inconnu.
+
+#### Plafonds
+
+**Rôle.** Limites appliquées à une carte : solde maximal et nombre de repas
+par jour.
+
+**Invariant.** Le solde maximal est strictement positif et le nombre de repas
+par jour est supérieur ou égal à 1. Le constructeur lève `DonneeInvalide` si
+l'une des deux limites n'est pas strictement positive.
+
+#### ProfilUsager
+
+**Rôle.** Catégorie d'usager, qui détermine le tarif d'un repas. C'est une
+`enum class ProfilUsager : unsigned char` avec trois valeurs : Etudiant,
+Personnel, Visiteur. La fonction `nom(profil)`, `constexpr` et `noexcept`,
+donne le nom écrit dans les fichiers CSV.
 
 ### 3.3 Relations et propriété
 
-[Qui possède quoi : valeur, référence, identifiant. Lien carte-usager par
-matricule. Justifier chaque choix.]
+- **Lien avec le socle :** une carte désigne son titulaire par un
+  `std::optional<uin::Matricule>`, donc par identifiant et non par pointeur. Le
+  module dépend du socle, jamais l'inverse. L'`optional` exprime le cas du
+  visiteur, qui n'a pas de titulaire.
+- **Historique :** la carte possède ses opérations par valeur, dans un
+  `std::vector<Operation>`. Elles sont copiées avec la carte, sans `new` ni
+  `delete`.
+- **Moyen de rechargement :** il est reçu par `std::shared_ptr<const
+  MoyenRecharge>`, c'est-à-dire en lecture seule et partageable. Chaque `Operation` de type Recharge conserve un `std::shared_ptr<const
+  MoyenRecharge>`. Pour les autres types, ce pointeur est nul.
+- **Montant, plafonds, profil :** objets valeur, copiés.
 
 ### 3.4 Hiérarchie de classes
 
-[Hiérarchie `MoyenRechargement` : pourquoi une hiérarchie, pourquoi un
-destructeur virtuel.]
+`MoyenRecharge` est une classe de base abstraite. Elle a un destructeur
+virtuel et deux méthodes virtuelles pures : `nom()`, le nom écrit dans les
+fichiers CSV, et `detail()`, les informations propres au moyen (chaîne vide
+s'il n'en a pas).
+
+Trois classes dérivées, toutes `final` :
+
+- `Especes` ne contient aucune donnée ;
+- `MobileMoney` contient un opérateur non vide et un numéro non vide composé de
+  chiffres ;
+- `Virement` contient une référence non vide.
+
+**Pourquoi une hiérarchie.** Les moyens portent des données différentes mais
+s'utilisent de la même façon. On peut ajouter un nouveau moyen sans modifier
+`Carte` ni `Operation`.
+
+**Prévention du découpage (slicing).** Les constructeurs de copie et de
+déplacement de la base sont `protected`, donc seules les classes dérivées
+peuvent copier un moyen.
+
+**Propriété.** Les moyens sont partagés en lecture seule par
+`std::shared_ptr<const MoyenRecharge>` : la carte et l'opération de l'historique
+désignent le même objet, sans copie ni `new`.
 
 ### 3.5 Gestion des erreurs et garanties
 
-[Exception(s) métier du module, `std::optional` pour l'absence. Garantie forte :
-un paiement refusé ne modifie rien.]
+**Hiérarchie des erreurs.** Toutes les erreurs métier du module dérivent d'une
+classe de base `ErreurRestauration`, elle-même dérivée de `uin::ErreurUIN`, la
+classe d'erreur du socle [à ajuster après la correction de l'include].
+Quatre classes en dérivent, chacune avec les constructeurs hérités :
+
+| Exception | Quand elle est levée |
+|---|---|
+| `DonneeInvalide` | donnée invalide ou incohérente (montant négatif, champ vide, profil inconnu, moyen qui ne correspond pas au type d'opération) |
+| `SoldeInsuffisant` | le solde ne couvre pas le prix du repas |
+| `CarteBloquee` | un paiement est demandé sur une carte bloquée |
+| `PlafondDepasse` | le solde maximal ou le nombre de repas par jour serait dépassé |
+
+**Absence de résultat.** `std::optional` exprime une valeur qui peut manquer :
+une carte Visiteur n'a pas de titulaire (`std::optional<uin::Matricule>`).
+
+**Garanties de sûreté.** `Carte::recharger` et `Carte::payer` offrent la
+garantie forte : si elles lèvent une exception, le solde et l'historique sont
+inchangés. `bloquer`, `debloquer` et les accesseurs sont `noexcept`. Chaque
+exception possible est documentée par `@throws` au-dessus de la méthode.
 
 ### 3.6 Persistance
 
@@ -91,21 +245,17 @@ fichier invalide en entier.]
 
 ### Annexe A — Demandes de modification du socle
 
-Aucune. [ou lister chaque demande avec le modèle de l'annexe D du cahier des charges.]
+Aucune modification du socle. Seul le `CMakeLists.txt` racine reçoit la ligne
+`add_subdirectory(modules/restauration)`, prévue par le cahier des charges
+(section 6.1).
 
 ### Annexe B — Déclaration d'usage d'outils d'assistance
 
-| Élément | Déclaration |
-|---|---|
-| Outil | Claude (assistant conversationnel, Anthropic) |
-| Usage | Aide à l'organisation du dépôt Git et des branches ; explication des commandes Git ; production de brouillons de documents (README, journal de bord, dossier de conception, squelette du rapport) |
-| Parties concernées | [Dépôt Git, README, JOURNAL.md, docs/conception.md, docs/rapport.md. Ajouter ici toute partie du code qui aurait été réalisée avec une aide.] |
-| Responsabilité | Les brouillons ont été relus, adaptés et validés par l'équipe. Chaque membre peut expliquer et modifier n'importe quelle partie du module. |
-
-> Compléter la ligne « Parties concernées » avec exactitude : chaque membre doit
-> déclarer l'aide qu'il a utilisée pour sa propre partie.
+-Outil utilisé : assistant IA conversationnel (Claude).
+-Usage : aide à l'organisation du dépôt Git, explication de commandes,
+diagnostic d'erreurs de compilation, brouillons de documents.
+-Parties concernées : dépôt Git, README, journal, rapport.
 
 ### Annexe C — Sources citées
-
-[Code, bibliothèque ou exemple en ligne repris, avec sa licence. Sinon : « Aucune
-source externe, hormis le socle fourni par l'enseignant. »]
+ 
+Aucune source externe, hormis le socle UIN-campus fourni par l'enseignant. 

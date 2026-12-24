@@ -13,9 +13,9 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <stdexcept>
 #include <system_error>
 
+#include <uincampus/erreurs.hpp>
 #include <uincampus/matricule.hpp>
 #include <uincampus/restauration/carte.hpp>
 #include <uincampus/restauration/erreurs.hpp>
@@ -23,12 +23,6 @@
 namespace {
 
 using namespace uin::restauration;
-
-/// Levée quand l'entrée est fermée (Ctrl+D) : permet de quitter proprement.
-class SaisieInterrompue : public std::runtime_error {
-public:
-    SaisieInterrompue() : std::runtime_error{"fin de l'entrée"} {}
-};
 
 constexpr std::string_view versionApplication = "uin-restauration 0.1";
 constexpr std::int64_t soldeMaxParDefaut = 50000;
@@ -42,12 +36,12 @@ struct Etat {
 
 // ---------------------------------------------------------------- saisie
 
-/// Lit une ligne. @throws SaisieInterrompue si l'entrée est fermée (Ctrl+D).
+/// Lit une ligne. @throws uin::SaisieInterrompue si l'entrée est fermée (Ctrl+D).
 std::string lireLigne(std::string_view invite) {
     std::cout << invite << " : " << std::flush;
     std::string ligne;
     if (!std::getline(std::cin, ligne)) {
-        throw SaisieInterrompue{};
+        throw uin::SaisieInterrompue{};
     }
     return ligne;
 }
@@ -247,13 +241,13 @@ int main(int argc, char** argv) {
                     case 6: listerCartes(etat); break;
                     default: break;
                 }
-            } catch (const SaisieInterrompue&) {
+            } catch (const uin::SaisieInterrompue&) {
                 throw;
             } catch (const std::exception& erreur) {
                 std::cout << "Erreur : " << erreur.what() << "\n";
             }
         }
-    } catch (const SaisieInterrompue&) {
+    } catch (const uin::SaisieInterrompue&) {
         std::cerr << "\nSaisie interrompue : fin de l'entrée.\n";
         return 2;
     }

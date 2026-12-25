@@ -17,7 +17,16 @@
 - **Périmètre réalisé :** -  socle fonctionnel du sujet 3 (RES-01 à RES-05) :
   association d'une carte à un usager, rechargement (espèces, mobile money,
   virement), paiement des repas selon le tarif, historique des opérations et
-  plafonds. [Préciser à la livraison ce qui est réalisé et testé.]
+  plafonds. Les exigences RES-01 à RES-05 sont réalisées *au niveau du domaine* : les
+classes du module les implémentent et le programme de vérification les teste.
+
+| Exigence | Réalisation | Vérifiée par |
+|---|---|---|
+| RES-01 | Carte liée à un titulaire (matricule du socle) ; bloquer() et debloquer() | cartes étudiant sans titulaire et visiteur avec titulaire refusées ; carte bloquée puis débloquée |
+| RES-02 | recharger() avec Especes, MobileMoney, Virement | recharge sans moyen refusée ; numéro de mobile money non numérique refusé |
+| RES-03 | payer() selon le tarif du profil ; refus si solde insuffisant ou carte bloquée | solde égal au prix ; solde insuffisant ; carte bloquée |
+| RES-04 | Historique des opérations, en entiers FCFA | 3 recharges et 2 paiements enregistrés dans l'ordre |
+| RES-05 | Classe Plafonds : solde maximal, repas par jour | recharge au solde maximal et au-delà ; troisième repas refusé ; quota remis à zéro le lendemain |
 - **Règle d'or :** le socle n'a pas été modifié. Tout le code du modules se trouve dans 'modules/restauration/'.
 
 ## 2. Analyse
@@ -33,7 +42,90 @@
 
 ### 3.1 Diagramme de classes
 
-[Insérer le diagramme de `docs/conception.md`, mis à jour avec la version finale.]
+mermaid
+classDiagram
+    class Montant {
+        -int64 fcfa_
+        +fcfa() int64
+        +operator+(Montant, Montant)
+        +operator-(Montant, Montant)
+    }
+    class IdCarte {
+        -string valeur_
+        +valeur() string
+    }
+    class ProfilUsager {
+        <<enum class>>
+        Etudiant
+        Personnel
+        Visiteur
+    }
+    class Plafonds {
+        -Montant soldeMax_
+        -int repasParJour_
+    }
+    class Tarif {
+        -Montant etudiant_
+        -Montant personnel_
+        -Montant visiteur_
+        +prix(ProfilUsager) Montant
+       }
+    class MoyenRecharge {
+        <<abstract>>
+        +nom() string
+        +detail() string
+    }
+    class Especes
+    class MobileMoney {
+        -string operateur_
+        -string numero_
+    }
+    class Virement {
+        -string reference_
+    }
+    class TypeOperation {
+        <<enum class>>
+        Recharge
+        Paiement
+        Annulation
+    }
+    class Operation {
+        -TypeOperation type_
+        -Montant montant_
+        -Instant instant_
+    }
+    class Carte {
+        -bool bloquee_
+        +bloquer()
+        +debloquer()
+        +recharger(Montant, MoyenRecharge, Instant)
+        +payer(Tarif, Instant) Montant
+        +repasParJour(Instant) int
+    }
+    class ErreurRestauration {
+        <<exception>>
+     }
+    MoyenRecharge <|-- Especes
+    MoyenRecharge <|-- MobileMoney
+    MoyenRecharge <|-- Virement
+    Carte *-- Operation : historique
+    Carte --> IdCarte
+    Carte --> ProfilUsager
+    Carte --> Plafonds
+    Carte --> Montant : solde
+    Operation --> Montant
+    Operation --> TypeOperation
+    Operation --> MoyenRecharge : shared_ptr const
+    Tarif --> Montant
+    ErreurRestauration <|-- SoldeInsuffisant
+    ErreurRestauration <|-- CarteBloquee
+    ErreurRestauration <|-- PlafondDepasse
+    ErreurRestauration <|-- DonneeInvalide
+
+`
+
+Le titulaire d'une carte est un std::optional<uin::Matricule> du socle : le
+lien se fait par identifiant, sans dépendance du socle vers le module.
 
 ### 3.2 Responsabilités et invariants
 
@@ -211,15 +303,36 @@ exception possible est documentée par `@throws` au-dessus de la méthode.
 
 ### 3.6 Persistance
 
-[Format CSV des cartes et des opérations, validation au chargement, refus d'un
-fichier invalide en entier.]
+La persistance en fichier n'est pas réalisée dans la version livrée : les
+données restent en mémoire pendant l'exécution de l'application. La conception
+prévoyait deux fichiers CSV (cartes et opérations), avec validation à chaque
+ligne au chargement et refus du fichier entier en cas d'erreur, avec le nom du
+fichier, le numéro de ligne et la cause. Les classes du domaine sont déjà
+prêtes pour cela : ProfilUsager et MoyenRecharge fournissent un nom()
+destiné aux fichiers CSV.
 
 ## 4. Réalisation
 
 - **Organisation du code :** `modules/restauration/{include,src,app,tests,donnees}`,
   espace de noms `uin::restauration`.
-- **Points techniques remarquables :** [par exemple : type fort `Montant`,
-  surcharge de `operator<<`, aller-retour par fichier].
+- **Points techniques remarquables :** - *Types forts.* Montant (entier 64 bits en FCFA, jamais de double) et
+  IdCarte empêchent de confondre une somme ou un identifiant avec un entier
+  ou une chaîne quelconque. Leurs constructeurs sont explicit, leurs
+  invariants sont vérifiés à la construction.
+- *Comparaisons gratuites.* operator== et operator<=> sont générés avec
+  = default, ce qui donne les six comparaisons sans code.
+- *Immuabilité.* Les opérateurs de Montant retournent un nouveau montant ;
+  Operation ne change plus après sa construction.
+- *<chrono>.* L'instant d'une opération est un
+  std::chrono::system_clock::time_point ; le quota de repas se calcule par jour.
+- *API précise.* Accesseurs [[nodiscard]], const et noexcept ;
+  hiérarchie MoyenRecharge à classes dérivées final et copie protégée
+  contre le découpage (slicing).
+- *Documentation.* Chaque classe a un commentaire /// avec son rôle et son
+  invariant ; chaque méthode qui peut échouer documente ses @throws.
+- *Aucune allocation manuelle* dans les en-têtes : conteneurs et pointeurs
+  intelligents seulement.
+
 - **Difficultés rencontrées et solutions :** [au moins deux, par exemple :
   organisation du dépôt Git et des branches, gestion des erreurs sans modifier
   l'état de la carte].
@@ -242,6 +355,12 @@ passent ». Il couvre notamment :
   lendemain, historique dans l'ordre, invariant « solde = somme des recharges
   moins somme des paiements ».
 
+*Revue de qualité.* Le fichier docs/qualite.md présente [résumer en deux
+phrases son contenu].
+
+*Limites de la vérification.* Un seul compilateur a été essayé (GCC 14.2).
+[Ajouter : Clang non essayé / tests unitaires GoogleTest non réalisés.]
+
 [Aller-retour par fichier : à ajouter quand la persistance est réalisée.]
 
 *Compilation.* Le module compile avec GCC 14.2 (-std=c++23) sans aucun
@@ -255,10 +374,23 @@ du socle, que le module ne modifie pas.
 
 ## 6. Bilan
 
-- **Écarts avec le dossier de conception et leurs raisons :** [à remplir].
-- **Limites :** [fonctionnalités non réalisées, cas non couverts].
-- **Perspectives :** [par exemple : plusieurs caisses en parallèle, rapprochement
-  quotidien, annulation d'un paiement].
+- **Écarts avec le dossier de conception et leurs raisons :** - Noms réels des classes : MoyenRecharge (et non MoyenRechargement) et
+  ProfilUsager (et non TypeUsager).
+- Ajout d'un type fort IdCarte et d'un type TypeOperation avec la valeur
+  Annulation.
+- Les dates sont des std::chrono::time_point, plus sûrs qu'une chaîne
+  AAAA-MM-JJ.
+- Les exceptions du module dérivent de l'exception de base du socle
+  (uin::ErreurUIN), comme le demande le cahier des charges.
+- **Limites :** - [Menu console, sauvegarde et chargement CSV, export CSV : indiquer ce qui
+  n'est pas réalisé.]
+- TypeOperation::Annulation existe, mais la classe Carte n'offre pas encore
+  l'opération d'annulation [à confirmer avec Oumal].
+- Les avertissements de compilation viennent de app/main.cpp du socle, que le
+  module ne modifie pas.
+- **Perspectives :** Plusieurs caisses en parallèle (avec synchronisation des
+cartes), rapprochement quotidien des encaissements, annulation d'un paiement
+par un superviseur, formateur std::formatter pour Montant.
 
 ## 7. Annexes
 

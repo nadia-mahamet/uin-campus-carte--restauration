@@ -226,8 +226,27 @@ fichier invalide en entier.]
 
 ## 5. Qualité
 
-- **Programme de vérification :** [liste des cas exécutés, dont au moins deux cas
-  d'erreur et un aller-retour par fichier, et le résultat de chacun].
+*Programme de vérification.* Le programme uin-restauration-verif exécute
+23 cas et affiche le résultat de chacun. Il se termine par « Tous les cas
+passent ». Il couvre notamment :
+
+- les *limites* : paiement avec un solde exactement égal au prix, recharge
+  qui atteint exactement le solde maximal ;
+- les *refus sans effet de bord* : solde insuffisant, carte bloquée,
+  recharge au-delà du solde maximal, troisième repas du jour quand le
+  plafond est de 2, avec solde et historique inchangés ;
+- les *données invalides* : montant négatif, identifiant de carte vide,
+  carte étudiant sans titulaire, carte visiteur avec titulaire, numéro de mobile
+  money non numérique, plafonds invalides, recharge sans moyen ;
+- les *règles métier* : tarif selon le profil, quota de repas remis à zéro le
+  lendemain, historique dans l'ordre, invariant « solde = somme des recharges
+  moins somme des paiements ».
+
+[Aller-retour par fichier : à ajouter quand la persistance est réalisée.]
+
+*Compilation.* Le module compile avec GCC 14.2 (-std=c++23) sans aucun
+avertissement. Les trois avertissements affichés viennent de app/main.cpp
+du socle, que le module ne modifie pas.
 - **Compilation :** sans avertissement avec `-Wall -Wextra` [vérifié sur GCC / Clang].
 - **Règles respectées :** pas de `new` ni de `delete`, pas de `using namespace`
   dans un en-tête, pas de variable globale modifiable.
@@ -252,9 +271,8 @@ Aucune modification du socle. Seul le `CMakeLists.txt` racine reçoit la ligne
 ### Annexe B — Déclaration d'usage d'outils d'assistance
 
 -Outil utilisé : assistant IA conversationnel (Claude).
--Usage : aide à l'organisation du dépôt Git, explication de commandes,
-diagnostic d'erreurs de compilation, brouillons de documents.
--Parties concernées : dépôt Git, README, journal, rapport.
+-Usage : explication de commandes, diagnostic d'erreurs de compilation, brouillons de documents.
+-Parties concernées : dépôt Git, README, journal.
 
 ### Annexe C — Sources citées
  

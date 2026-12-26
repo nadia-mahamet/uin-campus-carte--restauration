@@ -35,3 +35,8 @@ Equipe : Issa Boubakar Marafa Oummal-keir, Hamadou Seydou Nadiratou, Mahamet Hab
   passe), melange initial entre le TP et le projet.
 - A faire : dossier de conception a deposer par la responsable de conception
   avant la seance 12, fixer une date limite aux coequipieres pour la premiere version (seance 13).
+
+## Suivi - 26 décembre 2026 (Hamadou Seydou Nadiratou, responsable qualité)
+- Travail réalisé : revue du module restauration ; 11 cas ajoutés au programme de vérification (23 au total) ; rapport docs/qualite.md ; compilation et exécution des 23 cas sur WSL Ubuntu avec GCC 15, sans erreur.
+- Décisions : une exception inattendue est signalée comme un échec au lieu d'arrêter le programme ; l'aller-retour par fichier sera ajouté quand la persistance existera.
+- Difficultés : fichier erreurs.hpp absent du dépôt et module absent du CMake racine (corrigés par l'équipe).

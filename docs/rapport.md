@@ -409,3 +409,5 @@ Aucune modification du socle. Seul le `CMakeLists.txt` racine reçoit la ligne
 ### Annexe C — Sources citées
  
 Aucune source externe, hormis le socle UIN-campus fourni par l'enseignant. 
+### Annexe B  -Responsable de conception
+Outil utilisé : IA. Usage : conception et code du module restauration,dossier de conception,tests de vérification.

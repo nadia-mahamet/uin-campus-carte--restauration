@@ -40,3 +40,8 @@ Equipe : Issa Boubakar Marafa Oummal-keir, Hamadou Seydou Nadiratou, Mahamet Hab
 - Decisions : montants en  entiers FCFA,garantie forte en cas d'erreur,regle de zero,tout le code dans module/restauration sans toucher au socle
 - Difficultes : prise en main de GIT en Github (token, branches,pull request),erreur de complitation sur erreurs.hpp corrigee.
 - IA : IA utilise pour la conception et le code
+
+## Suivi - 26 décembre 2026 (Hamadou Seydou Nadiratou, responsable qualité)
+- Travail réalisé : revue du module restauration ; 11 cas ajoutés au programme de vérification (23 au total) ; rapport docs/qualite.md ; compilation et exécution des 23 cas sur WSL Ubuntu avec GCC 15, sans erreur.
+- Décisions : une exception inattendue est signalée comme un échec au lieu d'arrêter le programme ; l'aller-retour par fichier sera ajouté quand la persistance existera.
+- Difficultés : fichier erreurs.hpp absent du dépôt et module absent du CMake racine (corrigés par l'équipe).

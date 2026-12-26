@@ -35,3 +35,8 @@ Equipe : Issa Boubakar Marafa Oummal-keir, Hamadou Seydou Nadiratou, Mahamet Hab
   passe), melange initial entre le TP et le projet.
 - A faire : dossier de conception a deposer par la responsable de conception
   avant la seance 12, fixer une date limite aux coequipieres pour la premiere version (seance 13).
+## suivi - Oummal-keir (responsable de conception)
+- Travail realise : dossier de conception du module restauration,puis module code et verifie(12cas)
+- Decisions : montants en  entiers FCFA,garantie forte en cas d'erreur,regle de zero,tout le code dans module/restauration sans toucher au socle
+- Difficultes : prise en main de GIT en Github (token, branches,pull request),erreur de complitation sur erreurs.hpp corrigee.
+- IA : IA utilise pour la conception et le code

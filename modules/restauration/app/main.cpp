@@ -19,6 +19,9 @@
 #include <uincampus/matricule.hpp>
 #include <uincampus/restauration/carte.hpp>
 #include <uincampus/restauration/erreurs.hpp>
+#include <uincampus/restauration/stockage_csv.hpp>
+
+#include "persistance_menu.hpp"
 
 namespace {
 
@@ -38,6 +41,7 @@ constexpr int repasParJourParDefaut = 3;
 struct Etat {
     std::map<std::string, Carte> cartes;
     Tarif tarif{Montant{500}, Montant{1000}, Montant{1500}};
+    FichiersCsv fichiers{fichiersAvecPrefixe("restauration")};
 };
 
 // ---------------------------------------------------------------- saisie
@@ -203,20 +207,27 @@ void afficherMenu() {
                  "  4) Bloquer / débloquer une carte\n"
                  "  5) Voir une carte et son historique\n"
                  "  6) Lister les cartes\n"
+                 "  7) Sauvegarder les cartes\n"
+                 "  8) Charger les cartes\n"
+                 "  9) Rapport des cartes\n"
                  "  0) Quitter\n";
 }
 
 void afficherAide() {
-    std::cout << "Usage : uin-restauration [--aide] [--version]\n"
+    std::cout << "Usage : uin-restauration [--aide] [--version] [--donnees PREFIXE]\n"
                  "Application de gestion de la carte campus du restaurant universitaire.\n"
-                 "Les données restent en mémoire pendant l'exécution.\n";
+                 "Les données sont conservées avec les choix 7 (sauvegarder) et 8 (charger).\n"
+                 "Fichiers : PREFIXE_cartes.csv et PREFIXE_operations.csv (préfixe par défaut : restauration).\n";
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    for (const char* argument : std::span<char*>(argv, static_cast<std::size_t>(argc)).subspan(1)) {
-        const std::string_view option{argument};
+    Etat etat;
+    bool donneesDemandees = false;
+    const std::span<char*> arguments{argv, static_cast<std::size_t>(argc)};
+    for (std::size_t i = 1; i < arguments.size(); ++i) {
+        const std::string_view option{arguments[i]};
         if (option == "--aide") {
             afficherAide();
             return 0;
@@ -225,15 +236,33 @@ int main(int argc, char** argv) {
             std::cout << versionApplication << "\n";
             return 0;
         }
+        if (option == "--donnees") {
+            if (i + 1 >= arguments.size()) {
+                std::cerr << "L'option --donnees attend un préfixe de fichier (essayez --aide)\n";
+                return 1;
+            }
+            ++i;
+            etat.fichiers = fichiersAvecPrefixe(arguments[i]);
+            donneesDemandees = true;
+            continue;
+        }
         std::cerr << "Option inconnue : " << option << " (essayez --aide)\n";
         return 1;
     }
-
-    Etat etat;
+    if (donneesDemandees) {
+        try {
+            if (!chargerSiPresents(etat.cartes, etat.fichiers)) {
+                std::cout << "Aucun fichier existant : démarrage avec une base vide.\n";
+            }
+        } catch (const std::exception& erreur) {
+            std::cerr << "Erreur : " << erreur.what() << "\n";
+            return 1;
+        }
+    }
     try {
         while (true) {
             afficherMenu();
-            const auto choix = lireEntier("Votre choix", 0, 6);
+            const auto choix = lireEntier("Votre choix", 0, 9);
             if (choix == 0) {
                 return 0;
             }
@@ -245,6 +274,9 @@ int main(int argc, char** argv) {
                     case 4: bloquerOuDebloquer(etat); break;
                     case 5: voirCarte(etat); break;
                     case 6: listerCartes(etat); break;
+                    case 7: sauvegarderEtat(etat.cartes, etat.fichiers); break;
+                    case 8: chargerEtat(etat.cartes, etat.fichiers); break;
+                    case 9: afficherRapport(etat.cartes); break;
                     default: break;
                 }
             } catch (const SaisieInterrompue&) {

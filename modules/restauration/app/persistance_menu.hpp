@@ -5,11 +5,15 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
+#include <format>
+#include <fstream>
 #include <iostream>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -91,6 +95,91 @@ inline void afficherRapport(const std::map<std::string, Carte>& cartes) {
               << "Solde total : " << total << '\n'
               << "Solde le plus élevé : " << plusRiche->first << " (" << plusRiche->second.solde()
               << ")\n";
+}
+
+// ------------------------------------------------------------------ export
+
+/// Met un champ entre guillemets s'il contient « ; », un guillemet ou un saut de ligne.
+inline std::string champCsv(const std::string& valeur) {
+    if (valeur.find_first_of(";\"\r\n") == std::string::npos) {
+        return valeur;
+    }
+    std::string resultat{'"'};
+    for (const char c : valeur) {
+        if (c == '"') {
+            resultat += '"';
+        }
+        resultat += c;
+    }
+    resultat += '"';
+    return resultat;
+}
+
+inline std::string ligneCsv(const std::vector<std::string>& champs) {
+    std::string ligne;
+    for (std::size_t i = 0; i < champs.size(); ++i) {
+        if (i > 0) {
+            ligne += ';';
+        }
+        ligne += champCsv(champs[i]);
+    }
+    ligne += '\n';
+    return ligne;
+}
+
+inline void ecrireExport(const std::filesystem::path& chemin, const std::string& texte) {
+    // Le BOM UTF-8 permet aux tableurs de reconnaître l'encodage.
+    constexpr std::string_view bom = "\xEF\xBB\xBF";
+    std::ofstream flux{chemin, std::ios::binary | std::ios::trunc};
+    flux << bom << texte;
+    flux.close();
+    if (!flux) {
+        throw DonneeInvalide("Écriture impossible : " + chemin.string());
+    }
+}
+
+/// Exporte deux fichiers lisibles dans un tableur (choix 10 du menu) :
+///   PREFIXE_export_cartes.csv      une ligne par carte (profil, titulaire, état, solde)
+///   PREFIXE_export_operations.csv  une ligne par opération, avec une date lisible (UTC)
+/// Séparateur « ; », montants entiers en FCFA (pas de virgule décimale).
+/// @throws DonneeInvalide si un fichier ne peut pas être écrit.
+inline void exporterTableur(const std::map<std::string, Carte>& cartes, const std::string& prefixe) {
+    const std::filesystem::path fichierCartes = prefixe + "_export_cartes.csv";
+    const std::filesystem::path fichierOperations = prefixe + "_export_operations.csv";
+
+    std::string texteCartes = ligneCsv({"carte", "profil", "titulaire", "etat", "solde_fcfa", "nb_operations"});
+    std::string texteOperations =
+        ligneCsv({"carte", "date_heure_utc", "type", "montant_fcfa", "moyen", "detail"});
+    std::size_t nbOperations = 0;
+
+    for (const auto& entree : cartes) {
+        const Carte& carte = entree.second;
+        texteCartes += ligneCsv({carte.id().valeur(), std::string{nom(carte.profil())},
+                                 carte.titulaire() ? carte.titulaire()->texte() : std::string{},
+                                 carte.estBloquee() ? "bloquee" : "active",
+                                 std::to_string(carte.solde().fcfa()),
+                                 std::to_string(carte.historique().size())});
+        for (const Operation& operation : carte.historique()) {
+            const auto date = std::chrono::floor<std::chrono::seconds>(operation.instant());
+            const auto& moyen = operation.moyen();
+            std::string type;
+            switch (operation.type()) {
+                case TypeOperation::Recharge: type = "recharge"; break;
+                case TypeOperation::Paiement: type = "paiement"; break;
+                case TypeOperation::Annulation: type = "annulation"; break;
+            }
+            texteOperations += ligneCsv({carte.id().valeur(), std::format("{:%Y-%m-%d %H:%M:%S}", date), type,
+                                         std::to_string(operation.montant().fcfa()),
+                                         moyen ? moyen->nom() : std::string{},
+                                         moyen ? moyen->detail() : std::string{}});
+            ++nbOperations;
+        }
+    }
+
+    ecrireExport(fichierCartes, texteCartes);
+    ecrireExport(fichierOperations, texteOperations);
+    std::cout << "Export effectué : " << cartes.size() << " carte(s) dans " << fichierCartes.string() << ", "
+              << nbOperations << " opération(s) dans " << fichierOperations.string() << ".\n";
 }
 
 }  // namespace uin::restauration

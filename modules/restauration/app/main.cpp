@@ -210,6 +210,7 @@ void afficherMenu() {
                  "  7) Sauvegarder les cartes\n"
                  "  8) Charger les cartes\n"
                  "  9) Rapport des cartes\n"
+                 " 10) Exporter pour un tableur\n"
                  "  0) Quitter\n";
 }
 
@@ -217,7 +218,8 @@ void afficherAide() {
     std::cout << "Usage : uin-restauration [--aide] [--version] [--donnees PREFIXE]\n"
                  "Application de gestion de la carte campus du restaurant universitaire.\n"
                  "Les données sont conservées avec les choix 7 (sauvegarder) et 8 (charger).\n"
-                 "Fichiers : PREFIXE_cartes.csv et PREFIXE_operations.csv (préfixe par défaut : restauration).\n";
+                 "Fichiers : PREFIXE_cartes.csv et PREFIXE_operations.csv (préfixe par défaut : restauration).\n"
+                 "Choix 10 : export pour tableur (PREFIXE_export_cartes.csv et PREFIXE_export_operations.csv).\n";
 }
 
 }  // namespace
@@ -262,7 +264,7 @@ int main(int argc, char** argv) {
     try {
         while (true) {
             afficherMenu();
-            const auto choix = lireEntier("Votre choix", 0, 9);
+            const auto choix = lireEntier("Votre choix", 0, 10);
             if (choix == 0) {
                 return 0;
             }
@@ -277,6 +279,7 @@ int main(int argc, char** argv) {
                     case 7: sauvegarderEtat(etat.cartes, etat.fichiers); break;
                     case 8: chargerEtat(etat.cartes, etat.fichiers); break;
                     case 9: afficherRapport(etat.cartes); break;
+                    case 10: exporterTableur(etat.cartes, lireTexte("Préfixe des fichiers d'export")); break;
                     default: break;
                 }
             } catch (const SaisieInterrompue&) {

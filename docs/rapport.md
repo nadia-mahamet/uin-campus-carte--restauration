@@ -14,19 +14,20 @@
   pendant le cours, et le rôle du module Restauration.
 - **Objectifs :** gérer la carte campus rechargeable du restaurant universitaire
   (association à un usager, rechargement, paiement des repas, historique, plafonds).
-- **Périmètre réalisé :** -  socle fonctionnel du sujet 3 (RES-01 à RES-05) :
-  association d'une carte à un usager, rechargement (espèces, mobile money,
-  virement), paiement des repas selon le tarif, historique des opérations et
-  plafonds. Les exigences RES-01 à RES-05 sont réalisées *au niveau du domaine* : les
-classes du module les implémentent et le programme de vérification les teste.
+- **Périmètre réalisé :** Le socle fonctionnel du sujet 3 (RES-01 à RES-05) est réalisé et utilisable
+depuis une application console. Les exigences communes du niveau de base sont
+traitées comme suit.
 
-| Exigence | Réalisation | Vérifiée par |
-|---|---|---|
-| RES-01 | Carte liée à un titulaire (matricule du socle) ; bloquer() et debloquer() | cartes étudiant sans titulaire et visiteur avec titulaire refusées ; carte bloquée puis débloquée |
-| RES-02 | recharger() avec Especes, MobileMoney, Virement | recharge sans moyen refusée ; numéro de mobile money non numérique refusé |
-| RES-03 | payer() selon le tarif du profil ; refus si solde insuffisant ou carte bloquée | solde égal au prix ; solde insuffisant ; carte bloquée |
-| RES-04 | Historique des opérations, en entiers FCFA | 3 recharges et 2 paiements enregistrés dans l'ordre |
-| RES-05 | Classe Plafonds : solde maximal, repas par jour | recharge au solde maximal et au-delà ; troisième repas refusé ; quota remis à zéro le lendemain |
+| Exigence | Réalisation |
+|---|---|
+| RES-01 à RES-05 | Classes du domaine (`Carte`, `Montant`, `Tarif`, `Plafonds`, `MoyenRecharge`...), testées par `uin-restauration-verif` (23 cas) |
+| EF-C01, EF-C02 | Sauvegarde et chargement en CSV (deux fichiers), option `--donnees PREFIXE` |
+| EF-C03 | Données invalides refusées avec le fichier, la ligne et la cause ; rien n'est chargé partiellement |
+| EF-C05 | Menu interactif (choix 1 à 10) ; saisie invalide redemandée ; fin d'entrée gérée |
+| EF-C06 | Export pour tableur (choix 10) : séparateur « ; », BOM UTF-8, montants entiers, dates lisibles |
+| EF-C09 | Rapport affiché à l'écran (choix 9) et liste des cartes (choix 6) |
+| EF-C10 | Options `--aide` et `--version` ; codes de retour 0 (succès), 1 (erreur), 2 (saisie interrompue) |
+
 - **Règle d'or :** le socle n'a pas été modifié. Tout le code du modules se trouve dans 'modules/restauration/'.
 
 ## 2. Analyse
@@ -282,8 +283,7 @@ désignent le même objet, sans copie ni `new`.
 ### 3.5 Gestion des erreurs et garanties
 
 **Hiérarchie des erreurs.** Toutes les erreurs métier du module dérivent d'une
-classe de base `ErreurRestauration`, elle-même dérivée de `uin::ErreurUIN`, la
-classe d'erreur du socle [à ajuster après la correction de l'include].
+classe de base `ErreurRestauration`, elle-même dérivée de `uin::ErreurUIN`.
 Quatre classes en dérivent, chacune avec les constructeurs hérités :
 
 | Exception | Quand elle est levée |
@@ -310,6 +310,52 @@ ligne au chargement et refus du fichier entier en cas d'erreur, avec le nom du
 fichier, le numéro de ligne et la cause. Les classes du domaine sont déjà
 prêtes pour cela : ProfilUsager et MoyenRecharge fournissent un nom()
 destiné aux fichiers CSV.
+**Deux fichiers CSV**, séparateur « ; », une ligne d'en-tête :
+
+```
+cartes.csv       id;profil;titulaire;solde_max;repas_par_jour;bloquee
+operations.csv   id_carte;instant;type;montant;moyen;detail
+```
+
+Exemple d'opérations :
+
+```
+C003;1798408375020090212;recharge;5000;mobile_money;Airtel 95494990
+C003;1798408395261368778;paiement;500;;
+```
+
+**Sauvegarde.** `sauvegarder` écrit d'abord deux fichiers temporaires (« .tmp »)
+puis les renomme : un échec d'écriture ne détruit pas la sauvegarde précédente.
+L'instant est enregistré en nombre de ticks de l'horloge : l'aller-retour est
+exact. Un champ qui contiendrait « ; » ou un saut de ligne est refusé.
+
+**Chargement.** `charger` recrée chaque carte, puis **rejoue son historique** avec
+`recharger` et `payer`. Ce choix est dû à la conception de `Carte` : sa classe ne
+permet pas d'imposer un solde de l'extérieur, ce qui protège ses invariants.
+Rejouer l'historique revérifie donc automatiquement le solde, le solde maximal,
+le quota de repas par jour et la cohérence du titulaire. L'état « bloquée » est
+appliqué en dernier, car une carte bloquée refuserait de rejouer ses paiements.
+
+**Erreurs.** Un fichier invalide est refusé **en entier** (aucune carte n'est
+retournée) par une `DonneeInvalide` qui indique le fichier, la ligne et la cause :
+
+```
+Erreur : /tmp/essai_operations.csv, ligne 2 : Entier invalide pour « montant » : « abc »
+```
+
+Les cas refusés sont : en-tête incorrect, nombre de colonnes incorrect, entier
+invalide, carte inconnue, identifiant en double, profil ou moyen inconnu, titulaire
+incompatible avec le profil, paiement sans solde suffisant, solde maximal dépassé,
+fichier absent.
+
+**Dans l'application.** Avec `--donnees PREFIXE`, les fichiers `PREFIXE_cartes.csv`
+et `PREFIXE_operations.csv` sont chargés au démarrage ; un fichier corrompu donne un
+message et le code de retour 1. Le choix 7 sauvegarde et le choix 8 recharge ; si
+le fichier est invalide, les cartes en mémoire restent inchangées.
+
+**Limites.** Les annulations ne sont pas prises en charge (la classe `Carte` n'a pas
+cette opération). Quitter ne sauvegarde pas automatiquement.
+
 
 ## 4. Réalisation
 
@@ -332,41 +378,60 @@ destiné aux fichiers CSV.
   invariant ; chaque méthode qui peut échouer documente ses @throws.
 - *Aucune allocation manuelle* dans les en-têtes : conteneurs et pointeurs
   intelligents seulement.
+- **Rejeu de l'historique** pour reconstruire une carte sans contourner ses
+  invariants (voir 3.6).
+- **Lecture d'entiers sûre** avec `std::from_chars` : une valeur incomplète
+  (« 12abc ») ou hors limites est refusée.
+- **Sauvegarde sans perte** : écriture dans un fichier temporaire puis
+  `std::filesystem::rename`.
+- **Export pour tableur** : BOM UTF-8, champs mis entre guillemets s'ils
+  contiennent « ; », dates formatées avec `std::format` et `<chrono>`.
 
-- **Difficultés rencontrées et solutions :** [au moins deux, par exemple :
-  organisation du dépôt Git et des branches, gestion des erreurs sans modifier
-  l'état de la carte].
+
+- **Difficultés rencontrées et solutions :**
+ **Reconstruire une carte depuis un fichier.** `Carte` n'expose aucune méthode
+   pour imposer un solde. Solution : rejouer les opérations avec la même API que
+   le menu, ce qui revérifie aussi les données.
+ **Deux structures pour les cartes.** Le menu garde ses cartes dans une
+   `std::map`, la persistance travaille sur un `std::vector<Carte>`. Solution :
+   convertir dans des fonctions de l'application, sans modifier `Carte`.
+
 
 ## 5. Qualité
 
-*Programme de vérification.* Le programme uin-restauration-verif exécute
-23 cas et affiche le résultat de chacun. Il se termine par « Tous les cas
-passent ». Il couvre notamment :
+*Programme de vérification.* Deux programmes de vérification, chacun affichant le résultat de chaque cas et
+rendant 0 si tous passent :
 
-- les *limites* : paiement avec un solde exactement égal au prix, recharge
-  qui atteint exactement le solde maximal ;
-- les *refus sans effet de bord* : solde insuffisant, carte bloquée,
-  recharge au-delà du solde maximal, troisième repas du jour quand le
-  plafond est de 2, avec solde et historique inchangés ;
-- les *données invalides* : montant négatif, identifiant de carte vide,
-  carte étudiant sans titulaire, carte visiteur avec titulaire, numéro de mobile
-  money non numérique, plafonds invalides, recharge sans moyen ;
-- les *règles métier* : tarif selon le profil, quota de repas remis à zéro le
-  lendemain, historique dans l'ordre, invariant « solde = somme des recharges
-  moins somme des paiements ».
+- `uin-restauration-verif` : **23 cas** sur le domaine (limites, refus sans effet
+  de bord, données invalides, quotas, historique, invariant du solde) ;
+- `uin-restauration-verif-csv` : **13 cas** sur la persistance, dont un
+  **aller-retour par fichier** et **11 cas d'erreur** (montant non numérique, carte
+  inconnue, solde insuffisant, moyen inconnu, solde maximal dépassé, colonnes
+  manquantes, en-tête incorrect, identifiant en double, étudiant sans titulaire,
+  profil inconnu, fichier absent).
 
-*Revue de qualité.* Le fichier docs/qualite.md présente [résumer en deux
-phrases son contenu].
+Vérifications manuelles de l'application :
+
+- sauvegarde puis relance avec `--donnees` : les cartes reviennent à l'identique ;
+- fichier modifié à la main (`abc` à la place d'un montant) : message avec fichier
+  et ligne, code de retour **1**, fichier inchangé ;
+- fin d'entrée (Ctrl+D) : code de retour **2** .
+
+**Compilation.** Le module compile avec GCC 14.2 (C++23) sans aucun avertissement.
+Les trois avertissements affichés viennent de `app/main.cpp` du socle, que le module
+ne modifie pas.
+
+
+
+*Revue de qualité.* et lis docs/qualite.md 
 
 *Limites de la vérification.* Un seul compilateur a été essayé (GCC 14.2).
-[Ajouter : Clang non essayé / tests unitaires GoogleTest non réalisés.]
-
-[Aller-retour par fichier : à ajouter quand la persistance est réalisée.]
+ << Clang n'a pas été essayé pas de tests GoogleTest >>;
 
 *Compilation.* Le module compile avec GCC 14.2 (-std=c++23) sans aucun
 avertissement. Les trois avertissements affichés viennent de app/main.cpp
 du socle, que le module ne modifie pas.
-- **Compilation :** sans avertissement avec `-Wall -Wextra` [vérifié sur GCC / Clang].
+- **Compilation :** sans avertissement avec `-Wall -Wextra` vérifié sur GCC .
 - **Règles respectées :** pas de `new` ni de `delete`, pas de `using namespace`
   dans un en-tête, pas de variable globale modifiable.
 - **Organisation du travail :** branches courtes, pull requests relues par un
@@ -374,7 +439,8 @@ du socle, que le module ne modifie pas.
 
 ## 6. Bilan
 
-- **Écarts avec le dossier de conception et leurs raisons :** - Noms réels des classes : MoyenRecharge (et non MoyenRechargement) et
+- **Écarts avec le dossier de conception et leurs raisons :** 
+- Noms réels des classes : MoyenRecharge (et non MoyenRechargement) et
   ProfilUsager (et non TypeUsager).
 - Ajout d'un type fort IdCarte et d'un type TypeOperation avec la valeur
   Annulation.
@@ -382,13 +448,20 @@ du socle, que le module ne modifie pas.
   AAAA-MM-JJ.
 - Les exceptions du module dérivent de l'exception de base du socle
   (uin::ErreurUIN), comme le demande le cahier des charges.
-- **Limites :** - [Menu console, sauvegarde et chargement CSV, export CSV : indiquer ce qui
-  n'est pas réalisé.]
-- TypeOperation::Annulation existe, mais la classe Carte n'offre pas encore
-  l'opération d'annulation [à confirmer avec Oumal].
+- **Limites :** 
+- Les annulations ne sont pas réalisées : `TypeOperation::Annulation` existe mais
+  `Carte` n'offre pas l'opération << n'est pas réaliséé >> .
+- Quitter ne sauvegarde pas automatiquement ; le choix 8 remplace toutes les cartes
+  en mémoire.
+- Le matricule d'un titulaire est saisi librement : il n'est pas confronté aux
+  étudiants du socle.
+- Un seul compilateur essayé (GCC 14.2) ; pas de tests GoogleTest, ni d'intégration
+  continue, ni d'analyse statique (approfondissement).
+
 - Les avertissements de compilation viennent de app/main.cpp du socle, que le
   module ne modifie pas.
-- **Perspectives :** Plusieurs caisses en parallèle (avec synchronisation des
+- **Perspectives :** 
+-Plusieurs caisses en parallèle (avec synchronisation des
 cartes), rapprochement quotidien des encaissements, annulation d'un paiement
 par un superviseur, formateur std::formatter pour Montant.
 
@@ -402,7 +475,7 @@ Aucune modification du socle. Seul le `CMakeLists.txt` racine reçoit la ligne
 
 ### Annexe B — Déclaration d'usage d'outils d'assistance
 
--Outil utilisé : assistant IA conversationnel (Claude).
+- Outil utilisé : assistant IA conversationnel (Claude).
 -Usage : explication de commandes, diagnostic d'erreurs de compilation, brouillons de documents.
 -Parties concernées : dépôt Git, README, journal.
 

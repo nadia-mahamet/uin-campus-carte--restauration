@@ -45,3 +45,21 @@ Equipe : Issa Boubakar Marafa Oummal-keir, Hamadou Seydou Nadiratou, Mahamet Hab
 - Travail réalisé : revue du module restauration ; 11 cas ajoutés au programme de vérification (23 au total) ; rapport docs/qualite.md ; compilation et exécution des 23 cas sur WSL Ubuntu avec GCC 15, sans erreur.
 - Décisions : une exception inattendue est signalée comme un échec au lieu d'arrêter le programme ; l'aller-retour par fichier sera ajouté quand la persistance existera.
 - Difficultés : fichier erreurs.hpp absent du dépôt et module absent du CMake racine (corrigés par l'équipe).
+## Suivi du 27 décembre 2026
+
+- **Travail réalisé :**
+  - Persistance CSV (sauvegarde et chargement) et programme `uin-restauration-verif-csv`
+    (13 cas, dont l'aller-retour par fichier), fusionnée dans `main`.
+  - Menu : sauvegarder, charger, rapport à l'écran, export pour tableur ; option
+    `--donnees PREFIXE`.
+  - Essais manuels : sauvegarde puis rechargement, fichier corrompu refusé avec le
+    fichier et la ligne (code de retour 1).
+- **Décisions :**
+  - Recharger une carte en rejouant son historique, pour ne pas contourner les
+    invariants de `Carte`.
+  - Ne pas modifier le socle (les trois avertissements de compilation viennent de
+    `app/main.cpp` du socle).
+- **Difficultés :** `Carte` n'a pas de méthode pour imposer un solde ; options de la
+  ligne de commande mal tapées (espaces).
+- **À faire :** jeu de données d'exemple, `docs/conception.md`, rapport final, tag `v2.0`,
+  passage du dépôt en privé, invitation de l'enseignant.

@@ -55,3 +55,21 @@ Equipe : Issa Boubakar Marafa Oummal-keir, Hamadou Seydou Nadiratou, Mahamet Hab
 - Travail realise :  module restauration livre (classes Montant, IDCarte, Carte, MoyenRecharge, erreurs ), 23 cas de verification qui passent, rapport, journal et revue qualite ( docs/qualite.md).
 - Difficultes : erreurs.hpp absent du socle (corrige avec std::runtime_error ), module absent du CMake racine ( ajoute par Nadia ), conflit Git sur JOURNAL.md
 
+## Suivi du 27 décembre 2026
+
+- **Travail réalisé :**
+  - Persistance CSV (sauvegarde et chargement) et programme `uin-restauration-verif-csv`
+    (13 cas, dont l'aller-retour par fichier), fusionnée dans `main`.
+  - Menu : sauvegarder, charger, rapport à l'écran, export pour tableur ; option
+    `--donnees PREFIXE`.
+  - Essais manuels : sauvegarde puis rechargement, fichier corrompu refusé avec le
+    fichier et la ligne (code de retour 1).
+- **Décisions :**
+  - Recharger une carte en rejouant son historique, pour ne pas contourner les
+    invariants de `Carte`.
+  - Ne pas modifier le socle (les trois avertissements de compilation viennent de
+    `app/main.cpp` du socle).
+- **Difficultés :** `Carte` n'a pas de méthode pour imposer un solde ; options de la
+  ligne de commande mal tapées (espaces).
+- **À faire :** jeu de données d'exemple, `docs/conception.md`, rapport final, tag `v2.0`,
+  passage du dépôt en privé, invitation de l'enseignant.
